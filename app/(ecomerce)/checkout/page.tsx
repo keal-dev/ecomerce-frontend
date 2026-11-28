@@ -489,9 +489,9 @@ export default function CheckoutPage() {
           paymentMethods: {
             tarjeta: true,
             yape: true,
-            billetera: true,
-            bancaMovil: true,
-            agente: true,
+            billetera: false,
+            bancaMovil: false,
+            agente: false,
             cuotealo: false,
           },
           style: {
@@ -664,8 +664,17 @@ export default function CheckoutPage() {
     );
   }
 
+  const inputBaseClass =
+    'w-full h-11 px-3.5 text-[13px] text-black placeholder:text-neutral-500 bg-white border-[1.5px] border-neutral-600 border-b-2 border-b-black rounded-none hover:border-black focus:bg-white focus:border-black focus:border-b-brand-accent focus:ring-2 focus:ring-brand-accent/20 outline-none transition-all';
+
+  const inputReadOnlyClass =
+    'w-full h-11 px-3.5 text-[13px] font-medium text-neutral-800 bg-neutral-100 border-[1.5px] border-neutral-500 rounded-none cursor-not-allowed outline-none';
+
+  const selectBaseClass =
+    'w-full h-11 px-3.5 text-[13px] text-black bg-white border-[1.5px] border-neutral-600 border-b-2 border-b-black rounded-none hover:border-black focus:bg-white focus:border-black focus:border-b-brand-accent focus:ring-2 focus:ring-brand-accent/20 outline-none transition-all cursor-pointer disabled:bg-neutral-100 disabled:text-neutral-500 disabled:border-neutral-400 disabled:border-b disabled:cursor-not-allowed';
+
   return (
-    <div className="min-h-screen bg-white pb-16 pt-6">
+    <div className="min-h-screen bg-[#f4f4f5] pb-16 pt-6">
       {/* Script oficial de Culqi Checkout v4 */}
       <Script src="https://checkout.culqi.com/js/v4" strategy="afterInteractive" />
 
@@ -691,24 +700,24 @@ export default function CheckoutPage() {
             )}
 
             {/* 1. Datos Personales y Comprobante */}
-            <div className="bg-white rounded-none border border-[#d9d9d9] p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2 border-b border-[#d9d9d9] pb-3">
+            <div className="bg-white rounded-none border border-neutral-400/80 shadow-xs p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2 border-b border-neutral-300 pb-3">
                 <TbUser className="text-brand-accent" size={20} />
                 <h2 className="font-display font-extrabold uppercase tracking-tight text-black text-sm">
                   1. Datos del Comprador y Comprobante
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs">
                 <div className="sm:col-span-12">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     ¿Con qué documento deseas tu comprobante? *
                   </label>
                   <div className="flex gap-2">
                     <select
                       value={formData.invoiceType}
                       onChange={(e) => handleInvoiceTypeChange(e.target.value as 'boleta' | 'factura')}
-                      className="border border-[#d9d9d9] rounded-none p-2.5 bg-[#f8f8f8] text-xs font-bold text-black focus:border-black outline-none cursor-pointer shrink-0"
+                      className="h-11 px-3 bg-[#f3f3f4] border-[1.5px] border-neutral-600 border-b-2 border-b-black rounded-none text-[13px] font-bold text-black hover:border-black focus:bg-white focus:border-black focus:border-b-brand-accent focus:ring-2 focus:ring-brand-accent/20 outline-none cursor-pointer shrink-0 transition-all"
                     >
                       <option value="boleta">DNI (Boleta)</option>
                       <option value="factura">RUC (Factura)</option>
@@ -726,7 +735,7 @@ export default function CheckoutPage() {
                           ? 'Número de RUC (11 dígitos)'
                           : 'Número de DNI (8 dígitos)'
                       }
-                      className="flex-1 min-w-0 border border-[#d9d9d9] rounded-none p-2.5 text-xs focus:border-black outline-none font-mono"
+                      className={`flex-1 min-w-0 font-mono ${inputBaseClass}`}
                       required
                     />
 
@@ -745,7 +754,7 @@ export default function CheckoutPage() {
                           (formData.invoiceType === 'factura' ? 11 : 8)
                       }
                       title="Consultar automáticamente en RENIEC / SUNAT"
-                      className="px-3.5 py-2.5 bg-brand-primary hover:bg-brand-accent disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-[11px] font-bold uppercase tracking-wider rounded-none transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                      className="h-11 px-4 bg-brand-primary hover:bg-brand-accent disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-[11px] font-bold uppercase tracking-wider rounded-none transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
                     >
                       {isLookingUpDoc ? (
                         <TbLoader2 size={15} className="animate-spin" />
@@ -778,7 +787,7 @@ export default function CheckoutPage() {
 
                 {formData.invoiceType === 'factura' && (
                   <div className="sm:col-span-12 animate-in fade-in">
-                    <label className="flex items-center justify-between font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                    <label className="flex items-center justify-between font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                       <span>Razón Social de la Empresa *</span>
                       {docLookupStatus?.type === 'success' && formData.companyLegalName.trim() && (
                         <span className="text-[10px] font-bold text-[#2e9e7b] normal-case tracking-normal inline-flex items-center gap-1">
@@ -796,19 +805,19 @@ export default function CheckoutPage() {
                         Boolean(formData.companyLegalName.trim())
                       }
                       placeholder="Ej: Inversiones y Servicios S.A.C."
-                      className={`w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs outline-none ${
+                      className={
                         docLookupStatus?.type === 'success' &&
                         formData.companyLegalName.trim()
-                          ? 'bg-neutral-100 text-neutral-700 cursor-not-allowed'
-                          : 'bg-white focus:border-black'
-                      }`}
+                          ? inputReadOnlyClass
+                          : inputBaseClass
+                      }
                       required
                     />
                   </div>
                 )}
 
                 <div className="sm:col-span-12">
-                  <label className="flex items-center justify-between font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="flex items-center justify-between font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     <span>
                       {formData.invoiceType === 'factura'
                         ? 'Persona de Contacto / Quien Recibe *'
@@ -833,19 +842,19 @@ export default function CheckoutPage() {
                       Boolean(formData.fullName.trim())
                     }
                     placeholder={formData.invoiceType === 'factura' ? 'Persona responsable de recibir el pedido' : 'Juan Pérez'}
-                    className={`w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs outline-none ${
+                    className={
                       formData.invoiceType === 'boleta' &&
                       docLookupStatus?.type === 'success' &&
                       formData.fullName.trim()
-                        ? 'bg-neutral-100 text-neutral-700 cursor-not-allowed'
-                        : 'bg-white focus:border-black'
-                    }`}
+                        ? inputReadOnlyClass
+                        : inputBaseClass
+                    }
                     required
                   />
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Correo Electrónico *
                   </label>
                   <input
@@ -854,13 +863,13 @@ export default function CheckoutPage() {
                     value={formData.email}
                     onChange={handleInputChange}
                     placeholder="tucorreo@ejemplo.com"
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs focus:border-black outline-none"
+                    className={inputBaseClass}
                     required
                   />
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Teléfono Móvil (9 dígitos) *
                   </label>
                   <input
@@ -871,7 +880,7 @@ export default function CheckoutPage() {
                     onChange={handleInputChange}
                     maxLength={9}
                     placeholder="Ej: 987654321"
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs focus:border-black outline-none"
+                    className={inputBaseClass}
                     required
                   />
                 </div>
@@ -879,24 +888,24 @@ export default function CheckoutPage() {
             </div>
 
             {/* 2. Dirección de Entrega (Ubigeo Automático) */}
-            <div className="bg-white rounded-none border border-[#d9d9d9] p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2 border-b border-[#d9d9d9] pb-3">
+            <div className="bg-white rounded-none border border-neutral-400/80 shadow-xs p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2 border-b border-neutral-300 pb-3">
                 <TbMapPin className="text-brand-accent" size={20} />
                 <h2 className="font-display font-extrabold uppercase tracking-tight text-black text-sm">
                   2. Dirección de Entrega y Delivery
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs">
                 <div className="sm:col-span-4">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Departamento *
                   </label>
                   <select
                     name="department"
                     value={selectedDeptCode}
                     onChange={handleDepartmentChange}
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 bg-white text-xs focus:border-black outline-none cursor-pointer"
+                    className={selectBaseClass}
                     required
                   >
                     <option value="">-- Departamento --</option>
@@ -909,7 +918,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="sm:col-span-4">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Provincia *
                   </label>
                   <select
@@ -917,7 +926,7 @@ export default function CheckoutPage() {
                     value={selectedProvCode}
                     onChange={handleProvinceChange}
                     disabled={!selectedDeptCode || loadingProvinces}
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 bg-white text-xs focus:border-black outline-none disabled:bg-neutral-100 disabled:cursor-not-allowed cursor-pointer"
+                    className={selectBaseClass}
                     required
                   >
                     <option value="">
@@ -932,7 +941,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="sm:col-span-4">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Distrito *
                   </label>
                   <select
@@ -940,7 +949,7 @@ export default function CheckoutPage() {
                     value={formData.district}
                     onChange={handleDistrictChange}
                     disabled={!selectedProvCode || loadingDistricts}
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 bg-white text-xs focus:border-black outline-none disabled:bg-neutral-100 disabled:cursor-not-allowed cursor-pointer"
+                    className={selectBaseClass}
                     required
                   >
                     <option value="">
@@ -955,7 +964,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="sm:col-span-8">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Dirección Exacta (Calle, Jr, Av y N°) *
                   </label>
                   <input
@@ -964,13 +973,13 @@ export default function CheckoutPage() {
                     value={formData.address}
                     onChange={handleInputChange}
                     placeholder="Ej: Av. Los Sauces 123 Dpto 401"
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs focus:border-black outline-none"
+                    className={inputBaseClass}
                     required
                   />
                 </div>
 
                 <div className="sm:col-span-4">
-                  <label className="block font-bold uppercase tracking-wider text-neutral-700 mb-1.5 text-[11px]">
+                  <label className="block font-bold uppercase tracking-wider text-neutral-800 mb-1.5 text-[11px]">
                     Referencia
                   </label>
                   <input
@@ -979,14 +988,14 @@ export default function CheckoutPage() {
                     value={formData.reference}
                     onChange={handleInputChange}
                     placeholder="Frente al parque"
-                    className="w-full border border-[#d9d9d9] rounded-none p-2.5 text-xs focus:border-black outline-none"
+                    className={inputBaseClass}
                   />
                 </div>
               </div>
             </div>
 
             {/* 3. Selección de Medio de Pago */}
-            <div className="bg-white rounded-none border border-[#d9d9d9] p-5 sm:p-6 space-y-4">
+            <div className="bg-white rounded-none border border-neutral-400/80 shadow-xs p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-[#d9d9d9] pb-3">
                 <div className="flex items-center gap-2">
                   <TbCreditCard className="text-brand-accent" size={20} />
@@ -1007,7 +1016,7 @@ export default function CheckoutPage() {
                   className={`p-4 rounded-none border-2 cursor-pointer transition-all flex flex-col justify-between gap-3 ${
                     formData.paymentMethod === 'card'
                       ? 'border-black bg-[#f8f8f8]'
-                      : 'border-[#d9d9d9] hover:border-black bg-white'
+                      : 'border-neutral-500 hover:border-black bg-white'
                   }`}
                 >
                   <input
@@ -1041,12 +1050,12 @@ export default function CheckoutPage() {
                   </div>
                 </label>
 
-                {/* Opción 2: Billeteras Digitales (Yape / Plin) */}
+                {/* Opción 2: Yape */}
                 <label
                   className={`p-4 rounded-none border-2 cursor-pointer transition-all flex flex-col justify-between gap-3 ${
                     formData.paymentMethod === 'yape'
                       ? 'border-black bg-[#f8f8f8]'
-                      : 'border-[#d9d9d9] hover:border-black bg-white'
+                      : 'border-neutral-500 hover:border-black bg-white'
                   }`}
                 >
                   <input
@@ -1059,23 +1068,20 @@ export default function CheckoutPage() {
                   />
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-none bg-brand-accent text-white flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-none bg-[#742284] text-white flex items-center justify-center shrink-0">
                         <TbQrcode size={22} />
                       </div>
                       <div>
                         <div className="font-bold text-black text-sm uppercase">
-                          Billeteras Digitales
+                          Yape
                         </div>
-                        <div className="text-[11px] text-neutral-500">Yape / Plin con código QR</div>
+                        <div className="text-[11px] text-neutral-500">Pago rápido con código de aprobación</div>
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 pt-2.5 border-t border-[#d9d9d9]">
                     <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-none bg-[#742284] text-white text-[11px] font-black tracking-wide">
                       yape
-                    </span>
-                    <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-none bg-[#00d4aa] text-black text-[11px] font-black tracking-wide">
-                      plin
                     </span>
                     <span className="text-[10px] text-neutral-500 ml-auto font-bold uppercase">
                       Al instante

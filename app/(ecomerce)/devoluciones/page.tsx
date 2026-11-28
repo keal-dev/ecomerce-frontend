@@ -169,7 +169,7 @@ export default function DevolucionesPage() {
             <p>Una vez aprobada la devolución:</p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-neutral-600">
               <li><strong>Pagos con Tarjeta de Crédito/Débito:</strong> La solicitud de extorno se procesa en un plazo de 3 a 5 días hábiles. El reflejo en el estado de cuenta dependerá de los tiempos de tu entidad bancaria (usualmente entre 5 y 15 días hábiles).</li>
-              <li><strong>Transferencias Bancarias o Billeteras Digitales (Yape/Plin):</strong> Se efectúa la transferencia en un plazo máximo de 48 horas hábiles tras la aprobación.</li>
+              <li><strong>Pagos con Yape:</strong> Se efectúa la devolución en un plazo máximo de 48 horas hábiles tras la aprobación.</li>
             </ul>
           </section>
 

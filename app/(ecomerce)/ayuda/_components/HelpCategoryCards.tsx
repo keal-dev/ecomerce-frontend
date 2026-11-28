@@ -25,7 +25,7 @@ const CATEGORIES = [
   {
     id: 'payments' as HelpCategoryType,
     title: 'Pagos y Facturación',
-    description: 'Tarjetas, Yape/Plin, boletas y facturas electrónicas',
+    description: 'Tarjetas, Yape, boletas y facturas electrónicas',
     icon: TbCreditCard,
   },
   {

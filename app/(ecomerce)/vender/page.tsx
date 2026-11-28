@@ -74,7 +74,7 @@ export default function VenderPage() {
                 Pagos protegidos
               </h3>
               <p className="text-[11px] text-neutral-600 mt-1 leading-snug">
-                Transacciones seguras con tarjetas, Yape y Plin.
+                Transacciones seguras con tarjetas y Yape.
               </p>
             </div>
 

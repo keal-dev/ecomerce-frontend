@@ -47,8 +47,8 @@ export const FAQ_DATA: FaqItem[] = [
     categoryLabel: 'Pagos y Facturación',
     question: '¿Cuáles son los medios de pago aceptados?',
     answer:
-      'Aceptamos tarjetas de crédito y débito (Visa, Mastercard, American Express), transferencias bancarias directas y billeteras digitales (Yape, Plin) a través de Culqi. Todos los pagos son procesados con encriptación SSL de grado bancario.',
-    tags: ['medios de pago', 'tarjeta', 'yape', 'plin', 'transferencia', 'credito', 'debito'],
+      'Aceptamos tarjetas de crédito y débito (Visa, Mastercard, American Express, Diners) y pagos con Yape a través de Culqi. Todos los pagos son procesados con encriptación SSL de grado bancario.',
+    tags: ['medios de pago', 'tarjeta', 'yape', 'culqi', 'credito', 'debito'],
   },
   {
     id: 'faq-5',
@@ -83,7 +83,7 @@ export const FAQ_DATA: FaqItem[] = [
     categoryLabel: 'Garantía y Devolución',
     question: '¿Cuánto tiempo tarda en reflejarse mi reembolso?',
     answer:
-      'Una vez aprobado el reembolso, si pagaste con billetera digital (Yape/Plin) se acredita de manera inmediata. Si utilizaste tarjeta de crédito o débito, la acreditación demora entre 2 y 15 días hábiles según la entidad bancaria emisora.',
+      'Una vez aprobado el reembolso, si pagaste con Yape se acredita de manera inmediata. Si utilizaste tarjeta de crédito o débito, la acreditación demora entre 2 y 15 días hábiles según la entidad bancaria emisora.',
     tags: ['tiempo reembolso', 'dinero', 'plazo', 'banco', 'devolucion'],
   },
   {

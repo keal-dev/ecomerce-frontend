@@ -44,7 +44,7 @@ const statusConfig: Record<
     icon: TbClock,
   },
   paid: {
-    label: 'Pago Confirmado',
+    label: 'Pago Confirmado · Por Preparar',
     bg: 'bg-[#2e9e7b]/10',
     text: 'text-[#2e9e7b]',
     border: 'border-[#2e9e7b]',
@@ -337,7 +337,11 @@ function MisComprasContent() {
             </div>
 
             {orders.map((ord) => {
-              const cfg = statusConfig[ord.orderStatus] || statusConfig.pending;
+              const resolvedStatusKey =
+                ord.orderStatus === 'pending' && ord.paymentStatus === 'paid'
+                  ? 'paid'
+                  : ord.orderStatus;
+              const cfg = statusConfig[resolvedStatusKey] || statusConfig.pending;
               const StatusIcon = cfg.icon;
               const formattedDate = new Date(ord.createdAt).toLocaleDateString('es-PE', {
                 day: '2-digit',

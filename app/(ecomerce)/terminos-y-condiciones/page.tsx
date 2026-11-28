@@ -103,7 +103,7 @@ export default function TerminosYCondicionesPage() {
               Los pagos en la plataforma se procesan a través de pasarelas de pago seguras y certificadas que garantizan la confidencialidad de los datos bancarios bajo estándares internacionales de seguridad y cifrado SSL.
             </p>
             <p>
-              Se aceptan tarjetas de crédito y débito (Visa, Mastercard, American Express), transferencias bancarias y billeteras electrónicas (Yape/Plin). {companyName} no almacena datos de tarjetas de crédito o débito de los clientes en sus servidores.
+              Se aceptan tarjetas de crédito y débito (Visa, Mastercard, American Express, Diners) y pagos con Yape a través de Culqi. {companyName} no almacena datos de tarjetas de crédito o débito de los clientes en sus servidores.
             </p>
           </section>
 

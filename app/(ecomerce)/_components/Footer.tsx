@@ -140,7 +140,7 @@ export const Footer = () => {
                   Pago Seguro Culqi
                 </h4>
                 <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
-                  Tarjetas de crédito, débito, Yape o Plin con protección antifraude.
+                  Tarjetas de crédito, débito o Yape con protección antifraude.
                 </p>
               </div>
             </div>
@@ -397,7 +397,7 @@ export const Footer = () => {
             <span className="text-[11px] font-bold text-white mr-1 uppercase tracking-wider">
               Métodos de Pago:
             </span>
-            {['Visa', 'Mastercard', 'Amex', 'Yape', 'Plin', 'PagoEfectivo', 'Transferencia'].map(
+            {['Visa', 'Mastercard', 'Amex', 'Diners', 'Yape'].map(
               (method) => (
                 <span
                   key={method}
