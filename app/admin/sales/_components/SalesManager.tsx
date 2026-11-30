@@ -25,12 +25,19 @@ import {
   TbHistory,
   TbPackage,
   TbLoader2,
+  TbLockOpen,
+  TbLock,
 } from 'react-icons/tb';
 import { useProductStore } from '@/stores/product.store';
 import { useCompanyStore } from '@/stores/company.store';
 import { useCategoryStore } from '@/stores/category.store';
+import { useAuthStore } from '@/stores/auth.store';
 import { createOrder, emitOrderInvoice, getOrders } from '@/services/order.service';
-import { getCurrentCashSession } from '@/services/cash-register.service';
+import {
+  getCurrentCashSession,
+  openCashSession,
+  closeCashSession,
+} from '@/services/cash-register.service';
 import { lookupDni, lookupRuc } from '@/services/document-lookup.service';
 import { Product } from '@/types/product.types';
 import { Order } from '@/types/order.types';
@@ -45,6 +52,7 @@ export function SalesManager() {
   const { products, fetchProducts, isLoading: loadingProducts } = useProductStore();
   const { company } = useCompanyStore();
   const { categories, fetchCategories } = useCategoryStore();
+  const { currentUser: user } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState<'pos' | 'history'>('pos');
   const [search, setSearch] = useState('');
@@ -78,8 +86,20 @@ export function SalesManager() {
 
   // Estado de caja e historial POS
   const [cashSession, setCashSession] = useState<CashSession | null>(null);
+  const [loadingCashSession, setLoadingCashSession] = useState(true);
   const [posOrders, setPosOrders] = useState<Order[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  // Modales inline de Apertura y Cierre de Caja POS
+  const [isOpenCashModalOpen, setIsOpenCashModalOpen] = useState(false);
+  const [isCloseCashModalOpen, setIsCloseCashModalOpen] = useState(false);
+  const [openInitialAmount, setOpenInitialAmount] = useState('0.00');
+  const [openCashNotes, setOpenCashNotes] = useState('');
+  const [closeActualAmount, setCloseActualAmount] = useState('');
+  const [closeCashNotes, setCloseCashNotes] = useState('');
+  const [isSubmittingCash, setIsSubmittingCash] = useState(false);
+  const [cashModalError, setCashModalError] = useState<string | null>(null);
+  const [cashNotice, setCashNotice] = useState<string | null>(null);
 
   const symbol = company?.currencySymbol || 'S/';
 
@@ -99,8 +119,92 @@ export function SalesManager() {
       setPosOrders(counterSales);
     } catch (e) {
       console.error('Error cargando datos auxiliares POS:', e);
+    } finally {
+      setLoadingCashSession(false);
     }
   }, []);
+
+  const handleOpenCashShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCashModalError(null);
+    const parsedInitial = parseFloat(openInitialAmount);
+    if (Number.isNaN(parsedInitial) || parsedInitial < 0) {
+      setCashModalError('Ingresa un monto inicial válido (0 o mayor).');
+      return;
+    }
+
+    setIsSubmittingCash(true);
+    try {
+      const opened = await openCashSession({
+        openedById: user?.id || '',
+        initialAmount: Number(parsedInitial.toFixed(2)),
+        notes: openCashNotes.trim() || undefined,
+      });
+      setCashSession(opened);
+      setIsOpenCashModalOpen(false);
+      setOpenInitialAmount('0.00');
+      setOpenCashNotes('');
+      setErrorMessage(null);
+      setCashNotice(
+        `Turno de caja abierto con fondo inicial de ${symbol} ${Number(opened.initialAmount).toFixed(2)}.`,
+      );
+      setTimeout(() => setCashNotice(null), 5000);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ||
+        'No se pudo abrir el turno de caja.';
+      setCashModalError(Array.isArray(msg) ? msg.join(', ') : msg);
+    } finally {
+      setIsSubmittingCash(false);
+    }
+  };
+
+  const handleCloseCashShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cashSession) return;
+    setCashModalError(null);
+
+    const parsedActual = parseFloat(closeActualAmount);
+    if (Number.isNaN(parsedActual) || parsedActual < 0) {
+      setCashModalError('Ingresa el monto físico contado en caja (0 o mayor).');
+      return;
+    }
+
+    setIsSubmittingCash(true);
+    try {
+      const expected =
+        cashSession.expectedAmount !== null && cashSession.expectedAmount !== undefined
+          ? Number(cashSession.expectedAmount)
+          : Number(cashSession.initialAmount) || 0;
+
+      const closed = await closeCashSession(cashSession.id, {
+        closedById: user?.id || '',
+        actualAmount: Number(parsedActual.toFixed(2)),
+        expectedAmount: Number(expected.toFixed(2)),
+        notes: closeCashNotes.trim() || undefined,
+      });
+      setCashSession(null);
+      setIsCloseCashModalOpen(false);
+      setCloseActualAmount('');
+      setCloseCashNotes('');
+      const diff = Number(closed.difference || 0);
+      const diffText =
+        diff === 0
+          ? 'Cuadre exacto (0.00)'
+          : diff > 0
+          ? `Sobrante de ${symbol} ${diff.toFixed(2)}`
+          : `Faltante de ${symbol} ${Math.abs(diff).toFixed(2)}`;
+      setCashNotice(`Turno de caja cerrado correctamente · ${diffText}.`);
+      setTimeout(() => setCashNotice(null), 7000);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ||
+        'No se pudo cerrar el turno de caja.';
+      setCashModalError(Array.isArray(msg) ? msg.join(', ') : msg);
+    } finally {
+      setIsSubmittingCash(false);
+    }
+  };
 
   useEffect(() => {
     fetchProducts();
@@ -267,6 +371,13 @@ export function SalesManager() {
   // Procesar el cobro en mostrador
   const handleProcessPosSale = async () => {
     if (cart.length === 0) return;
+    if (!cashSession) {
+      setErrorMessage('La caja está cerrada. Abre un turno de caja antes de cobrar en el POS.');
+      setIsCheckoutModalOpen(false);
+      setCashModalError(null);
+      setIsOpenCashModalOpen(true);
+      return;
+    }
     setErrorMessage(null);
 
     // Validaciones según tipo de comprobante
@@ -414,25 +525,57 @@ export function SalesManager() {
 
         {/* Estado de Caja e Historial */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {cashSession ? (
-            <Link
-              href="/admin/settings/cash-register"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition-colors"
-              title="Ir a Arqueo y Cierre de Caja"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>
-                Caja Abierta: {symbol} {Number(cashSession.expectedAmount).toFixed(2)}
+          {loadingCashSession ? (
+            <span className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 border border-gray-200 text-gray-500 text-xs font-semibold">
+              <TbLoader2 size={14} className="animate-spin" />
+              <span>Verificando caja...</span>
+            </span>
+          ) : cashSession ? (
+            <div className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
+                title="Efectivo esperado en caja en este turno"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>
+                  Caja Abierta: {symbol}{' '}
+                  {Number(
+                    cashSession.expectedAmount ?? cashSession.initialAmount ?? 0,
+                  ).toFixed(2)}
+                </span>
               </span>
-            </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setCashModalError(null);
+                  const expected = Number(
+                    cashSession.expectedAmount ?? cashSession.initialAmount ?? 0,
+                  );
+                  setCloseActualAmount(expected.toFixed(2));
+                  setCloseCashNotes('');
+                  setIsCloseCashModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
+                title="Realizar arqueo y cerrar turno de caja"
+              >
+                <TbLock size={15} />
+                <span>Cerrar Caja</span>
+              </button>
+            </div>
           ) : (
-            <Link
-              href="/admin/settings/cash-register"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold hover:bg-amber-100 transition-colors"
+            <button
+              type="button"
+              onClick={() => {
+                setCashModalError(null);
+                setOpenInitialAmount('0.00');
+                setOpenCashNotes('');
+                setIsOpenCashModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
-              <TbAlertCircle size={15} className="text-amber-600" />
-              <span>Caja Cerrada (Abrir Turno)</span>
-            </Link>
+              <TbLockOpen size={15} />
+              <span>Caja Cerrada · Abrir Turno</span>
+            </button>
           )}
 
           <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1 text-xs">
@@ -466,6 +609,55 @@ export function SalesManager() {
           </div>
         </div>
       </div>
+
+      {/* Confirmación de Apertura/Cierre de Caja */}
+      {cashNotice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <TbCheck size={17} className="text-emerald-600 shrink-0" />
+            <span>{cashNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCashNotice(null)}
+            className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
+          >
+            <TbX size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Aviso obligatorio cuando la caja está cerrada en el POS */}
+      {!loadingCashSession && !cashSession && activeTab === 'pos' && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="p-2 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+              <TbLock size={20} />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-amber-950">
+                La caja del Punto de Venta (POS) está cerrada
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Debes abrir un turno de caja con el fondo inicial de efectivo antes de poder cobrar en mostrador. Las ventas de tu tienda online siguen funcionando normalmente 24/7.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCashModalError(null);
+              setOpenInitialAmount('0.00');
+              setOpenCashNotes('');
+              setIsOpenCashModalOpen(true);
+            }}
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <TbLockOpen size={16} />
+            <span>Abrir Turno de Caja</span>
+          </button>
+        </div>
+      )}
 
       {/* PESTAÑA 1: TERMINAL DE VENTAS EN MOSTRADOR */}
       {activeTab === 'pos' && (
@@ -741,20 +933,37 @@ export function SalesManager() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={cart.length === 0}
-                onClick={() => {
-                  setErrorMessage(null);
-                  setIsCheckoutModalOpen(true);
-                }}
-                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-              >
-                <TbReceipt size={19} />
-                <span>
-                  Ir a Cobrar ({symbol} {subtotal.toFixed(2)})
-                </span>
-              </button>
+              {cashSession ? (
+                <button
+                  type="button"
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    setErrorMessage(null);
+                    setIsCheckoutModalOpen(true);
+                  }}
+                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <TbReceipt size={19} />
+                  <span>
+                    Ir a Cobrar ({symbol} {subtotal.toFixed(2)})
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={loadingCashSession}
+                  onClick={() => {
+                    setCashModalError(null);
+                    setOpenInitialAmount('0.00');
+                    setOpenCashNotes('');
+                    setIsOpenCashModalOpen(true);
+                  }}
+                  className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <TbLockOpen size={19} />
+                  <span>Abrir Caja para Cobrar</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1293,6 +1502,259 @@ export function SalesManager() {
             >
               Cerrar y Atender Siguiente Cliente
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: APERTURA DE CAJA (POS) */}
+      {isOpenCashModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                  <TbLockOpen size={20} />
+                </span>
+                <div>
+                  <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+                    Apertura de Caja — POS
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Inicia el turno registrando el efectivo base en cajón.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSubmittingCash && setIsOpenCashModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                <TbX size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleOpenCashShift} className="p-5 space-y-4">
+              {cashModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <TbAlertCircle size={16} className="shrink-0" />
+                  <span>{cashModalError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Fondo Inicial en Efectivo ({symbol})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={openInitialAmount}
+                  onChange={(e) => setOpenInitialAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  placeholder="0.00"
+                  autoFocus
+                />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Dinero sencillo con el que inicias para dar vuelto en mostrador.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Observaciones de Apertura (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={openCashNotes}
+                  onChange={(e) => setOpenCashNotes(e.target.value)}
+                  placeholder="Ej. Turno mañana - Cajero principal"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSubmittingCash}
+                  onClick={() => setIsOpenCashModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingCash}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {isSubmittingCash ? (
+                    <TbLoader2 size={15} className="animate-spin" />
+                  ) : (
+                    <TbLockOpen size={15} />
+                  )}
+                  <span>{isSubmittingCash ? 'Abriendo...' : 'Abrir Turno de Caja'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ARQUEO Y CIERRE DE CAJA (POS) */}
+      {isCloseCashModalOpen && cashSession && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-rose-50 text-rose-600">
+                  <TbLock size={20} />
+                </span>
+                <div>
+                  <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+                    Arqueo y Cierre de Caja — POS
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Cuenta el efectivo físico en cajón para cerrar el turno actual.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSubmittingCash && setIsCloseCashModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                <TbX size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCloseCashShift} className="p-5 space-y-4">
+              {cashModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <TbAlertCircle size={16} className="shrink-0" />
+                  <span>{cashModalError}</span>
+                </div>
+              )}
+
+              {/* Resumen del turno actual */}
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200/80 space-y-2 text-xs">
+                <div className="flex justify-between text-gray-600">
+                  <span>Fondo inicial de apertura:</span>
+                  <span className="font-bold text-gray-900">
+                    {symbol} {Number(cashSession.initialAmount || 0).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-gray-600">
+                  <span>Efectivo esperado en sistema:</span>
+                  <span className="font-black text-emerald-700 text-sm">
+                    {symbol}{' '}
+                    {Number(
+                      cashSession.expectedAmount ?? cashSession.initialAmount ?? 0,
+                    ).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-gray-500 pt-1 border-t border-gray-200/70 text-[11px]">
+                  <span>Apertura:</span>
+                  <span>
+                    {new Date(cashSession.openedAt).toLocaleString('es-PE', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Efectivo Físico Contado en Caja ({symbol})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={closeActualAmount}
+                  onChange={(e) => setCloseActualAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                  placeholder="0.00"
+                  autoFocus
+                />
+              </div>
+
+              {/* Diferencia en vivo */}
+              {(() => {
+                const expected = Number(
+                  cashSession.expectedAmount ?? cashSession.initialAmount ?? 0,
+                );
+                const actual = parseFloat(closeActualAmount);
+                if (Number.isNaN(actual)) return null;
+                const diff = Number((actual - expected).toFixed(2));
+                const isExact = diff === 0;
+                const isOver = diff > 0;
+                return (
+                  <div
+                    className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between ${
+                      isExact
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : isOver
+                        ? 'bg-blue-50 border-blue-200 text-blue-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    <span>
+                      {isExact
+                        ? 'Arqueo exacto (Cuadra)'
+                        : isOver
+                        ? 'Sobrante en caja'
+                        : 'Faltante en caja'}
+                    </span>
+                    <span className="text-sm">
+                      {diff > 0 ? '+' : ''}
+                      {symbol} {diff.toFixed(2)}
+                    </span>
+                  </div>
+                );
+              })()}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Notas de Cierre (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={closeCashNotes}
+                  onChange={(e) => setCloseCashNotes(e.target.value)}
+                  placeholder="Ej. Cierre conforme sin novedades"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSubmittingCash}
+                  onClick={() => setIsCloseCashModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingCash}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {isSubmittingCash ? (
+                    <TbLoader2 size={15} className="animate-spin" />
+                  ) : (
+                    <TbLock size={15} />
+                  )}
+                  <span>{isSubmittingCash ? 'Cerrando...' : 'Confirmar Cierre de Caja'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

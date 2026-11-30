@@ -21,13 +21,25 @@ function getButtonOverlayClasses(position?: BannerButtonPosition): string {
 }
 
 export const MainCarousel = () => {
-  const { banners, fetchBanners } = useBannerStore();
+  const { banners, isLoading, fetchBanners } = useBannerStore();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [hasFetched, setHasFetched] = useState(() => banners.length > 0);
+  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    fetchBanners({ type: 'hero', isActive: true }, true);
+    let active = true;
+    fetchBanners({ type: 'hero', isActive: true }, true).finally(() => {
+      if (active) setHasFetched(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchBanners]);
+
+  const markImageLoaded = useCallback((id: string) => {
+    setLoadedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
 
   const activeHeroBanners = useMemo(() => {
     return banners.filter(
@@ -36,6 +48,8 @@ export const MainCarousel = () => {
     );
   }, [banners]);
 
+  const isInitialLoading = !hasFetched && activeHeroBanners.length === 0;
+  const showFallback = hasFetched && !isLoading && activeHeroBanners.length === 0;
   const totalSlides = activeHeroBanners.length > 0 ? activeHeroBanners.length : 1;
 
   const nextSlide = useCallback(() => {
@@ -62,28 +76,66 @@ export const MainCarousel = () => {
 
   return (
     <div
-      className={`relative w-full group overflow-hidden bg-brand-primary ${activeHeroBanners.length > 0
-        ? 'aspect-[7/2] max-h-[500px]'
-        : 'min-h-[300px] sm:min-h-[360px] lg:min-h-[400px] flex'
-        }`}
+      className={`relative w-full group overflow-hidden bg-brand-primary ${
+        !showFallback
+          ? 'aspect-[7/2] max-h-[500px]'
+          : 'min-h-[300px] sm:min-h-[360px] lg:min-h-[400px] flex'
+      }`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Carrusel Deslizante */}
       <div
-        className={`${activeHeroBanners.length > 0
-          ? 'absolute inset-0'
-          : 'min-h-[300px] sm:min-h-[360px] lg:min-h-[400px]'
-          } flex w-full h-full transition-transform duration-700 ease-out`}
+        className={`${
+          !showFallback
+            ? 'absolute inset-0'
+            : 'min-h-[300px] sm:min-h-[360px] lg:min-h-[400px]'
+        } flex w-full h-full transition-transform duration-700 ease-out`}
         style={{ transform: `translateX(-${currentSlide * 100}%)` }}
       >
-        {activeHeroBanners.length > 0 ? (
-          activeHeroBanners.map((banner) => {
+        {isInitialLoading ? (
+          /* Skeleton elegante mientras cargan los banners desde el servidor (sin letras ni saltos) */
+          <div
+            aria-busy="true"
+            aria-label="Cargando banners"
+            className="min-w-full h-full flex-shrink-0 relative overflow-hidden bg-neutral-950"
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-800/80 to-neutral-950 animate-pulse" />
+          </div>
+        ) : activeHeroBanners.length > 0 ? (
+          activeHeroBanners.map((banner, idx) => {
             const hasLink = Boolean(banner.linkUrl);
             const isButtonMode = hasLink && banner.linkMode === 'button';
             const isExternal = hasLink && /^https?:\/\//i.test(banner.linkUrl!);
+            const isImgLoaded = Boolean(loadedImages[banner.id]);
             const ctaClasses =
               'pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 bg-brand-accent hover:bg-brand-primary text-white font-bold text-[10px] sm:text-xs uppercase tracking-[0.14em] sm:tracking-[0.16em] px-3.5 sm:px-7 py-2 sm:py-3 rounded-none border border-white/15 shadow-xl transition-colors duration-200';
+
+            const renderSlideImage = () => (
+              <div className="w-full h-full relative">
+                {!isImgLoaded && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-800/80 to-neutral-950 animate-pulse" />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  ref={(el) => {
+                    if (el && el.complete && el.naturalWidth > 0) {
+                      markImageLoaded(banner.id);
+                    }
+                  }}
+                  src={banner.imageUrl || ''}
+                  alt={banner.title}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  onLoad={() => markImageLoaded(banner.id)}
+                  onError={() => markImageLoaded(banner.id)}
+                  className={`w-full h-full object-contain object-center transition-opacity duration-500 ${
+                    isImgLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  draggable={false}
+                />
+              </div>
+            );
 
             return (
               <div key={banner.id} className="min-w-full h-full flex-shrink-0 relative">
@@ -95,39 +147,21 @@ export const MainCarousel = () => {
                       rel="noopener noreferrer"
                       className="w-full h-full block cursor-pointer select-none"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={banner.imageUrl || ''}
-                        alt={banner.title}
-                        className="w-full h-full object-contain object-center"
-                        draggable={false}
-                      />
+                      {renderSlideImage()}
                     </a>
                   ) : (
                     <Link
                       href={banner.linkUrl!}
                       className="w-full h-full block cursor-pointer select-none"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={banner.imageUrl || ''}
-                        alt={banner.title}
-                          className="w-full h-full object-contain object-center"
-                        draggable={false}
-                      />
+                      {renderSlideImage()}
                     </Link>
                   )
                 ) : (
                   <div className="w-full h-full block select-none relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={banner.imageUrl || ''}
-                      alt={banner.title}
-                        className="w-full h-full object-contain object-center"
-                      draggable={false}
-                    />
+                    {renderSlideImage()}
 
-                    {isButtonMode && (
+                    {isButtonMode && isImgLoaded && (
                       <div
                         className={`absolute inset-0 z-10 pointer-events-none flex ${getButtonOverlayClasses(
                           banner.buttonPosition,
