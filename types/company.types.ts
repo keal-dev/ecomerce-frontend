@@ -18,6 +18,8 @@ export interface Company {
   tiktokUrl?: string;
   boletaSeries?: string;
   facturaSeries?: string;
+  boletaNextCorrelativo?: number;
+  facturaNextCorrelativo?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,4 +43,6 @@ export interface UpdateCompanyDto {
   tiktokUrl?: string;
   boletaSeries?: string;
   facturaSeries?: string;
+  boletaNextCorrelativo?: number;
+  facturaNextCorrelativo?: number;
 }

@@ -20,6 +20,8 @@ export function BillingSettingsForm() {
 
   const [boletaSeries, setBoletaSeries] = useState('B001');
   const [facturaSeries, setFacturaSeries] = useState('F001');
+  const [boletaStart, setBoletaStart] = useState('1');
+  const [facturaStart, setFacturaStart] = useState('1');
   const [orders, setOrders] = useState<Order[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -35,6 +37,8 @@ export function BillingSettingsForm() {
     if (company) {
       setBoletaSeries(company.boletaSeries || 'B001');
       setFacturaSeries(company.facturaSeries || 'F001');
+      setBoletaStart(String(company.boletaNextCorrelativo || 1));
+      setFacturaStart(String(company.facturaNextCorrelativo || 1));
     }
   }, [company]);
 
@@ -49,12 +53,13 @@ export function BillingSettingsForm() {
       const n = parseInt((o.invoiceNumber || '').replace(/\D/g, ''), 10);
       if (!isNaN(n) && n > maxNum) maxNum = n;
     });
+    const configuredMin = Math.max(1, parseInt(boletaStart, 10) || 1);
     return {
       totalEmitted: matching.length,
       lastNumber: maxNum,
-      nextNumber: maxNum > 0 ? maxNum + 1 : cleanSerie === 'B001' ? 2 : 1,
+      nextNumber: Math.max(maxNum + 1, configuredMin),
     };
-  }, [orders, boletaSeries]);
+  }, [orders, boletaSeries, boletaStart]);
 
   // Calcular último correlativo emitido para la serie de Factura ingresada
   const facturaStats = useMemo(() => {
@@ -67,12 +72,13 @@ export function BillingSettingsForm() {
       const n = parseInt((o.invoiceNumber || '').replace(/\D/g, ''), 10);
       if (!isNaN(n) && n > maxNum) maxNum = n;
     });
+    const configuredMin = Math.max(1, parseInt(facturaStart, 10) || 1);
     return {
       totalEmitted: matching.length,
       lastNumber: maxNum,
-      nextNumber: maxNum + 1,
+      nextNumber: Math.max(maxNum + 1, configuredMin),
     };
-  }, [orders, facturaSeries]);
+  }, [orders, facturaSeries, facturaStart]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +87,8 @@ export function BillingSettingsForm() {
 
     const cleanBoleta = boletaSeries.trim().toUpperCase();
     const cleanFactura = facturaSeries.trim().toUpperCase();
+    const parsedBoletaStart = parseInt(boletaStart, 10);
+    const parsedFacturaStart = parseInt(facturaStart, 10);
 
     if (!/^B[A-Z0-9]{3}$/.test(cleanBoleta)) {
       setErrorMsg(
@@ -96,15 +104,29 @@ export function BillingSettingsForm() {
       return;
     }
 
+    if (isNaN(parsedBoletaStart) || parsedBoletaStart < 1) {
+      setErrorMsg('El correlativo inicial de Boleta debe ser un número entero mayor o igual a 1.');
+      return;
+    }
+
+    if (isNaN(parsedFacturaStart) || parsedFacturaStart < 1) {
+      setErrorMsg('El correlativo inicial de Factura debe ser un número entero mayor o igual a 1.');
+      return;
+    }
+
     try {
       await updateCompanyData({
         boletaSeries: cleanBoleta,
         facturaSeries: cleanFactura,
+        boletaNextCorrelativo: parsedBoletaStart,
+        facturaNextCorrelativo: parsedFacturaStart,
       });
       setBoletaSeries(cleanBoleta);
       setFacturaSeries(cleanFactura);
+      setBoletaStart(String(parsedBoletaStart));
+      setFacturaStart(String(parsedFacturaStart));
       setSuccessMsg(
-        `Series actualizadas correctamente (${cleanBoleta} y ${cleanFactura}). Todos los nuevos comprobantes de Tienda Web y POS se emitirán con estas series.`,
+        `Series y correlativos actualizados (${cleanBoleta} desde #${Math.max(boletaStats.lastNumber + 1, parsedBoletaStart)} y ${cleanFactura} desde #${Math.max(facturaStats.lastNumber + 1, parsedFacturaStart)}).`,
       );
     } catch (err: any) {
       setErrorMsg(
@@ -208,6 +230,24 @@ export function BillingSettingsForm() {
               </div>
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                Correlativo inicial de Boleta (siguiente número libre en Facturalo.pe)
+              </label>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={boletaStart}
+                onChange={(e) => setBoletaStart(e.target.value.replace(/\D/g, ''))}
+                placeholder="1"
+                className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono font-bold text-gray-900 focus:outline-none focus:bg-white focus:border-gray-900"
+              />
+              <p className="text-[11px] text-gray-400 mt-1">
+                Si ya emitiste boletas antes en Facturalo.pe, pon el siguiente número libre para no repetir.
+              </p>
+            </div>
+
             <div className="p-3 bg-gray-50 rounded-xl border border-gray-200/70 text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-gray-500">Comprobantes emitidos en {boletaSeries || 'B001'}:</span>
@@ -272,6 +312,24 @@ export function BillingSettingsForm() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                Correlativo inicial de Factura (siguiente número libre en Facturalo.pe)
+              </label>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={facturaStart}
+                onChange={(e) => setFacturaStart(e.target.value.replace(/\D/g, ''))}
+                placeholder="1"
+                className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono font-bold text-gray-900 focus:outline-none focus:bg-white focus:border-gray-900"
+              />
+              <p className="text-[11px] text-gray-400 mt-1">
+                Si ya emitiste facturas antes en Facturalo.pe, pon el siguiente número libre para no repetir.
+              </p>
             </div>
 
             <div className="p-3 bg-gray-50 rounded-xl border border-gray-200/70 text-xs space-y-1.5">
