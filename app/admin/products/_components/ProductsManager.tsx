@@ -213,13 +213,15 @@ export function ProductsManager() {
                   <th className="py-2 px-4">Precio</th>
                   <th className="py-2 px-4">Stock</th>
                   <th className="py-2 px-4">Envío</th>
-                  <th className="py-2 px-4 text-right">Acciones</th>
+                  <th className="py-2 px-4 text-right sticky right-0 z-10 bg-gray-50 border-l border-gray-200/80 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                    Acciones
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-gray-700">
                 {filteredProducts.map((product) => {
                   return (
-                    <tr key={product.id} className="hover:bg-gray-50/80 transition-colors">
+                    <tr key={product.id} className="group hover:bg-gray-50/80 transition-colors">
                       {/* Producto con Miniatura */}
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-3">
@@ -334,7 +336,7 @@ export function ProductsManager() {
                       </td>
 
                       {/* Acciones */}
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-gray-50 border-l border-gray-100 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] transition-colors">
                         <div className="flex items-center justify-end gap-1">
                           <Link
                             href={`/admin/products/${product.id}/edit`}
