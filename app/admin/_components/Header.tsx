@@ -27,6 +27,7 @@ import {
   TbPhotoVideo,
   TbUsers,
   TbDatabase,
+  TbChartBar,
 } from 'react-icons/tb';
 import { UserButton, Show } from '@clerk/nextjs';
 import { useAdminNavStore } from '@/stores/admin-nav.store';
@@ -47,6 +48,7 @@ const ADMIN_SECTION_ROUTES: { prefix: string; exact?: boolean; info: AdminSectio
   { prefix: '/admin/orders', info: { title: 'Pedidos Online', icon: TbPackage } },
   { prefix: '/admin/sales', info: { title: 'Punto de Venta (POS)', icon: TbShoppingCart } },
   { prefix: '/admin/billing', info: { title: 'Facturación', icon: TbReceipt } },
+  { prefix: '/admin/reports', info: { title: 'Reportes y Analítica', icon: TbChartBar } },
   { prefix: '/admin/inventory', info: { title: 'Inventario', icon: TbClipboardList } },
   { prefix: '/admin/purchases/new', info: { title: 'Nueva Compra', parent: 'Compras', icon: TbTruckDelivery } },
   { prefix: '/admin/purchases', info: { title: 'Compras', icon: TbTruckDelivery } },

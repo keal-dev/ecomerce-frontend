@@ -20,6 +20,7 @@ const SUPER_ADMIN_PREFIXES = [
 ];
 
 const SELLER_FORBIDDEN_PREFIXES = [
+  '/admin/reports',
   '/admin/inventory',
   '/admin/purchases',
   '/admin/claims',

@@ -16,6 +16,7 @@ import {
   TbBuildingStore,
   TbPackage,
   TbBook,
+  TbChartBar,
   TbX 
 } from 'react-icons/tb';
 import { useAdminNavStore } from '@/stores/admin-nav.store';
@@ -35,6 +36,7 @@ const operationsLinks: NavItem[] = [
   { name: 'Pedidos Online', href: '/admin/orders', icon: TbPackage, iconColor: 'text-emerald-400', badge: 'Web' },
   { name: 'Punto de Venta (POS)', href: '/admin/sales', icon: TbShoppingCart, iconColor: 'text-amber-400' },
   { name: 'Facturación', href: '/admin/billing', icon: TbReceipt, iconColor: 'text-teal-400' },
+  { name: 'Reportes', href: '/admin/reports', icon: TbChartBar, iconColor: 'text-lime-400' },
   { name: 'Inventario', href: '/admin/inventory', icon: TbClipboardList, iconColor: 'text-sky-400' },
   { name: 'Compras', href: '/admin/purchases', icon: TbTruckDelivery, iconColor: 'text-orange-400' },
   { name: 'Proveedores', href: '/admin/suppliers', icon: TbBuildingStore, iconColor: 'text-violet-400' },
